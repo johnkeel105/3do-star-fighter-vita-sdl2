@@ -11,3 +11,12 @@ __pycache__/
 SF3000
 
 .DS_Store
+
+# PS Vita build (vita/): build dirs, packaged VPKs, and the LiveArea PNGs,
+# which vita/make_art.py regenerates from SF_Resources/Images
+build-vita/
+build-asan/
+obj-asan/
+*.vpk
+vita/sce_sys/*.png
+vita/sce_sys/livearea/contents/*.png

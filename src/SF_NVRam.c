@@ -19,10 +19,17 @@ static const char *
 savedir(void)
 {
   static char dir[512];
+#ifndef __vita__
   const char *e;
+#endif
   if (dir[0]) {
     return dir;
   }
+#ifdef __vita__
+  /* Vita: saves live under ux0:data/starfighter/ (guide
+   * docs/input-audio-files.md). The mkdir loop below creates it. */
+  snprintf(dir, sizeof dir, "ux0:data/starfighter");
+#else
   if ((e = getenv("SF_SAVEDIR"))) {
     snprintf(dir, sizeof dir, "%s", e);
   }
@@ -38,6 +45,7 @@ savedir(void)
   } else {
     snprintf(dir, sizeof dir, ".starfighter");
   }
+#endif /* __vita__ */
   {
     char tmp[512];
     size_t i;

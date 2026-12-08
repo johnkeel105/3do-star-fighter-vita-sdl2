@@ -60,6 +60,9 @@ INCLUDE FILES /
 
 #include "sf_compat.h"
 #include "sf_load.h"
+#ifdef __vita__
+#include "sf_vita.h"
+#endif
 #include <string.h>
 #include <stdlib.h>
 
@@ -209,6 +212,16 @@ main(int argc, char **argv)
       snprintf(sf_resource_root, sizeof sf_resource_root, "%s%s", root,
                root[strlen(root) - 1] == '/' ? "" : "/");
     }
+#ifdef __vita__
+    else {
+      /* Vita: no argv/cwd. Resources are player-supplied under
+       * ux0:data/starfighter/SF_Resources/ (see vita/README.txt in the
+       * VPK); an argv path or $SF_RESOURCES still wins when given. */
+      snprintf(sf_resource_root, sizeof sf_resource_root, "%s",
+               VITA_RESOURCE_DIR);
+      vita_log("resources: %s (Vita default)", sf_resource_root);
+    }
+#endif
   }
 
   int32_t selection, config_version;
