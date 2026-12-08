@@ -236,7 +236,7 @@ TEST(test_scale_written_and_read_back)
   f = fopen(path, "w");
   REQUIRE(f);
   sf_keyconfig_write(f, defaults, NDEF, keyname);
-  sf_config_write_settings(f, 3);
+  sf_config_write_settings(f, 3, 1);
   fclose(f);
   f = fopen(path, "rb");
   REQUIRE(f);
@@ -245,8 +245,33 @@ TEST(test_scale_written_and_read_back)
   text[len] = 0;
   nwarn = 0;
   CHECK_EQ(sf_config_scale(text, warn), 3);
+  CHECK_EQ(sf_config_wide(text, warn), 1);
   CHECK_EQ(load(text), NDEF);
   CHECK_EQ(nwarn, 0);
+}
+
+/* ---- settings: WIDE ---- */
+TEST(test_wide_setting)
+{
+  int n;
+  nwarn = 0;
+  CHECK_EQ(sf_config_wide("", warn), 0); /* not set */
+  CHECK_EQ(sf_config_wide("# WIDE = 1\nA = Z\n", warn), 0);
+  CHECK_EQ(sf_config_wide("WIDE = 1\n", warn), 1);
+  CHECK_EQ(sf_config_wide("  wide=0  \r\n", warn), 0);
+  CHECK_EQ(sf_config_wide("WIDE = 0\nWIDE = 1\n", warn), 1); /* the last one counts */
+  CHECK_EQ(nwarn, 0);
+  CHECK_EQ(sf_config_wide("WIDE = 2\nWIDE = yes\nWIDE =\nWIDE = 10\n", warn), 0);
+  CHECK_EQ(nwarn, 4);
+  CHECK_EQ(warn_lines[0], 1);
+  CHECK_EQ(warn_lines[3], 4);
+  nwarn = 0;
+  CHECK_EQ(sf_config_wide("WIDE = 2\nWIDE = 1\n", warn), 1); /* bad line ignored */
+  CHECK_EQ(nwarn, 1);
+  /* the key parser leaves the setting alone: no "unknown control" */
+  n = load("WIDE = 1\nSTART = Return\n");
+  CHECK_EQ(nwarn, 0);
+  CHECK_EQ(n, NDEF - 1);
 }
 
 /* ---- keys used for more than one control ---- */
@@ -335,6 +360,7 @@ main(void)
   RUN(test_written_file_reads_back);
   RUN(test_scale_setting);
   RUN(test_scale_written_and_read_back);
+  RUN(test_wide_setting);
   RUN(test_defaults_have_no_clash);
   RUN(test_clash_with_builtin_key);
   RUN(test_clash_between_lines);

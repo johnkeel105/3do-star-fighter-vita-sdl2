@@ -113,6 +113,9 @@ is_setting(const char *name)
   if (same_ci(name, "SCALE")) {
     return 1;
   }
+  if (same_ci(name, "WIDE")) {
+    return 1;
+  }
   for (i = 0; i < sf_settings_count(); i++) {
     if (same_ci(name, sf_settings_name(i))) {
       return 1;
@@ -190,8 +193,38 @@ sf_config_scale(const char *text, sf_keywarn warn)
   return scale;
 }
 
+int
+sf_config_wide(const char *text, sf_keywarn warn)
+{
+  int lineno = 0, wide = 0;
+  const char *p = text;
+  while (p && *p) {
+    const char *end = strchr(p, '\n'), *eq;
+    size_t len = end ? (size_t) (end - p) : strlen(p);
+    char line[512], name[64], value[512];
+    lineno++;
+    trimmed(line, sizeof line, p, len);
+    p = end ? end + 1 : NULL;
+    if (!line[0] || line[0] == '#' || !(eq = strchr(line, '='))) {
+      continue; /* sf_keyconfig_parse reports malformed lines */
+    }
+    trimmed(name, sizeof name, line, (size_t) (eq - line));
+    trimmed(value, sizeof value, eq + 1, strlen(eq + 1));
+    if (same_ci(name, "WIDE")) {
+      if (strcmp(value, "0") == 0) {
+        wide = 0;
+      } else if (strcmp(value, "1") == 0) {
+        wide = 1;
+      } else {
+        warn_(warn, lineno, "WIDE must be 0 or 1", value);
+      }
+    }
+  }
+  return wide;
+}
+
 void
-sf_config_write_settings(FILE *f, int scale)
+sf_config_write_settings(FILE *f, int scale, int wide)
 {
   fprintf(f,
           "# Display scale: the game is drawn at 320x240 times this number "
@@ -200,8 +233,16 @@ sf_config_write_settings(FILE *f, int scale)
           "and videos\n"
           "# keep their size and look.  Higher scales need a faster "
           "computer.\n"
-          "SCALE = %d\n",
-          scale);
+          "SCALE = %d\n\n"
+          "# Widescreen: 1 draws the game at 426x240 (16:9) instead of "
+          "320x240, so the\n"
+          "# 3D view shows more of the world on the left and right; the "
+          "vertical view,\n"
+          "# HUD, menus, text and videos are unchanged (videos and 2D "
+          "screens stay\n"
+          "# 320 wide, centred).  0 is the original 4:3 picture.\n"
+          "WIDE = %d\n",
+          scale, wide);
   sf_settings_write(f);
 }
 

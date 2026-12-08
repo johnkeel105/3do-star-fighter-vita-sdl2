@@ -124,6 +124,26 @@ typedef struct CCB {
 #define SF_SCREEN_H 240
 #define SF_MAX_SCALE 4
 extern int sf_scale, sf_fb_w, sf_fb_h;
+/* Wide (16:9) mode: the logical screen grows from 320x240 to 426x240.
+   426 is 240*16/9 rounded down to an even number, so the centre and the
+   centred 320-wide 2D area are whole pixels (centre 213, 2D area 53..373).
+   The 3D view keeps the same vertical field of view and the same focal
+   length; only the horizontal field widens, so more of the world is visible
+   left and right.  2D drawing (HUD, menus, map, text, backdrops, videos)
+   keeps its 320-wide layout, centred in the wider screen.  Off by default. */
+#define SF_SCREEN_WIDE_W 426
+extern int sf_wide;  /* 1 = wide mode */
+extern int sf_scr_w; /* logical screen width: 320, or 426 when wide */
+/* Logical x of the screen centre, and of the left edge of the centred
+   320-wide 2D area.  (SF_SCREEN_H and the vertical centre, 120, never
+   change.) */
+#define SF_SCR_CX (sf_scr_w / 2)
+#define SF_SCR_X0 ((sf_scr_w - SF_SCREEN_W) / 2)
+/* Radius of the sky disc: the furthest screen corner from the centre,
+   sqrt((w/2)^2 + 120^2) — 200 at 4:3, 245 when wide (213,120).  The sky
+   quads in Draw_Land.c are laid out with this radius so they cover the
+   whole screen. */
+#define SF_SKY_RADIUS (sf_wide ? 245 : 200)
 /* Sub-pixel precision of the 3D view.  While draw_frame() draws the world at
    a scale above 1, the projection keeps CEL_SUBPIX_BITS fractional bits: the
    screen coordinates the 3D code computes and hands to the arm_add* cel

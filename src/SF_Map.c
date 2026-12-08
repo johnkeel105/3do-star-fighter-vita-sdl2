@@ -996,15 +996,16 @@ map_showstatus(ship_stack *ship)
 
   cel_quad.temp_cels = 0;
 
-  // Shade out backdrop screen
+  // Shade out backdrop screen (the whole screen, including the wide side
+  // strips in wide mode)
 
-  cel_quad.x_pos0 = -160;
+  cel_quad.x_pos0 = -SF_SCR_CX;
   cel_quad.y_pos0 = -120;
-  cel_quad.x_pos1 = +160;
+  cel_quad.x_pos1 = +SF_SCR_CX;
   cel_quad.y_pos1 = -120;
-  cel_quad.x_pos2 = +160;
+  cel_quad.x_pos2 = +SF_SCR_CX;
   cel_quad.y_pos2 = +120;
-  cel_quad.x_pos3 = -160;
+  cel_quad.x_pos3 = -SF_SCR_CX;
   cel_quad.y_pos3 = +120;
   cel_quad.shade = 2;
   arm_addmonocel(&cel_quad, 0, GREY_PAL, 1);

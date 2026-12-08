@@ -54,11 +54,15 @@ typedef struct {
 #define PRE0_LITERAL 0x80000000u /* not needed by this renderer */
 #define PRE0_BGND 0x40000000u    /* 000 pixels are drawn, not transparent */
 
-#define MAXW 1024
+/* A cel may be as wide as the frame buffer: 426 logical pixels in wide mode
+   times the scale, so 2048 covers every scale (426*4 = 1704).  (Before, 1024
+   already skipped the fade/blur transitions, which are full-screen cels, at
+   scale 4.) */
+#define MAXW 2048
 #define MAXH 1024
 /* longest row the rasteriser holds: a cel row, or a frame-buffer row at the
-   largest scale */
-#define MAXROW (SF_SCREEN_W * SF_MAX_SCALE > MAXW ? SF_SCREEN_W * SF_MAX_SCALE : MAXW)
+   largest scale (in wide mode) */
+#define MAXROW (SF_SCREEN_WIDE_W * SF_MAX_SCALE > MAXW ? SF_SCREEN_WIDE_W * SF_MAX_SCALE : MAXW)
 
 /* Frame buffer size for the list being drawn (sf_fb_w x sf_fb_h).  Kept in
    file statics whose address is never taken, so the compiler knows the pixel

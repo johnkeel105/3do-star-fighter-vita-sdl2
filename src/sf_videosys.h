@@ -4,9 +4,10 @@
  * ScreenContext/Item handles, DisplayScreen, CopyVRAMPages, SetVRAMPages,
  * FillRect, FadeToBlack/FromBlack, WaitVBL/WaitVBLDefer/WaitIO and their IO
  * requests).  There are two frame buffers of 0RRRRRGGGGGBBBBB host order
- * pixels, sf_fb_w x sf_fb_h (320x240 times the integer scale sf_scale): the
- * game draws into the back buffer while the other one is on screen, and
- * video_flip() shows the back buffer and swaps them. */
+ * pixels, sf_fb_w x sf_fb_h (the logical screen, 320x240 or 426x240 in wide
+ * mode, times the integer scale sf_scale): the game draws into the back buffer
+ * while the other one is on screen, and video_flip() shows the back buffer and
+ * swaps them. */
 #ifndef SF_VIDEO_H
 #define SF_VIDEO_H
 #include "sf_compat.h"
@@ -15,6 +16,10 @@
    before video_open allocates them (the platform's plat_init calls it, from
    config.txt or SF_SCALE); returns 0 for an invalid or late request. */
 int video_set_scale(int n);
+/* Choose wide (16:9) mode: the logical screen is 426x240 instead of 320x240
+   (see sf_compat.h).  Same timing rules as video_set_scale; from config.txt
+   (WIDE) or SF_WIDE.  Off by default. */
+int video_set_wide(int wide);
 int video_open(void);  /* 1 on success; starts the platform back end, then
                           allocates the frame buffers at the chosen scale */
 void video_close(void);

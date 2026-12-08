@@ -341,7 +341,7 @@ update_waves(int32_t x, int32_t y)
 static int
 off_screen(const int32_t *v) /* v = x0,y0,x1,y1,x2,y2,x3,y3 */
 {
-  const int32_t xl = SUBPIX(160), yl = SUBPIX(120);
+  const int32_t xl = SUBPIX(SF_SCR_CX), yl = SUBPIX(120);
   if (v[1] > yl && v[3] > yl && v[5] > yl && v[7] > yl) {
     return 1;
   }

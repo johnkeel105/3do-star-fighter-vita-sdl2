@@ -226,9 +226,12 @@ video_play(char *video_file)
           memcpy(screenbuf + (size_t) (oy + row) * SF_SCREEN_W + ox,
                  src + (size_t) row * vw, (size_t) vw * sizeof(uint16_t));
         }
-        if (sf_scale == 1) {
+        if (sf_scale == 1 && !sf_wide) {
+          /* The 320x240 picture is the whole frame buffer. */
           plat_present(screenbuf, 256);
-        } else { /* blow the 320x240 picture up to the frame-buffer size */
+        } else { /* blow the 320x240 picture up to the frame-buffer size
+                    (in wide mode this also centres it, with black side
+                    bars: video_upscale) */
           static uint16_t *big;
           if (!big) {
             big = (uint16_t *) malloc((size_t) sf_fb_w * sf_fb_h * 2);

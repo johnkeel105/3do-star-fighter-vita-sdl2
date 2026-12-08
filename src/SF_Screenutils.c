@@ -263,29 +263,34 @@ screenswap_zoominbox(void)
                          (1 << 4) |   // uncoded cel
                          6;           // 16bpp
 
-  screen_fade.ccb_PRE1 = (318 << 16) | // 160 words int32_t
+  /* The source is the frame buffer itself, sf_scr_w logical pixels wide
+     (the engine scales the width by sf_scale; the rows are read with the
+     real frame-buffer stride, so this also follows wide mode). */
+  screen_fade.ccb_PRE1 = ((sf_scr_w - 2) << 16) | // (width-2) words int32_t
                          (1 << 11) |   // left / right memory format
-                         319;          // 320 Pixel per row
+                         (sf_scr_w - 1); // pixels per row - 1
 
   screen_fade.ccb_SourcePtr = (CelData *) video_buffer(video_back());
-  for (fade_loop = 0; fade_loop < 170; fade_loop += 8) {
+  /* The box grows from the centre to the full screen, then the picture
+     darkens (PIXC PMV).  In wide mode it grows to the wide half-width. */
+  for (fade_loop = 0; fade_loop < SF_SCR_CX + 10; fade_loop += 8) {
 
-    if (fade_loop <= 160) {
+    if (fade_loop <= SF_SCR_CX) {
       fade_xloop = fade_loop;
     } else {
-      fade_xloop = 160;
+      fade_xloop = SF_SCR_CX;
     }
 
-    fade_yloop = (int32_t) ((fade_xloop * 120) / 160);
+    fade_yloop = (int32_t) ((fade_xloop * 120) / SF_SCR_CX);
 
     screen_fade.ccb_PIXC = (((int32_t) (fade_loop / 23)) << 10) | // PMV is 8
                            (3 << 8) |                             // PDV is 8
                            (1 << 7) | // 2nd source is frame buffer
                            1;         // 2DV is 2
 
-    screen_fade.ccb_XPos = (160 - fade_xloop) << 16;
+    screen_fade.ccb_XPos = (SF_SCR_CX - fade_xloop) << 16;
     screen_fade.ccb_YPos = (120 - fade_yloop) << 16;
-    screen_fade.ccb_HDX = (fade_xloop << 20) / 160;
+    screen_fade.ccb_HDX = (fade_xloop << 20) / SF_SCR_CX;
     screen_fade.ccb_VDY = (fade_yloop << 16) / 120;
     draw_cels(1 - video_back(), &screen_fade);
   }
@@ -331,9 +336,9 @@ screenswap_blurscreen(void)
   screen_fade.ccb_PRE0 = (119 << 6) |  // 120 pixels high !
                          (1 << 4) |    // uncoded cel
                          6;            // 16bpp
-  screen_fade.ccb_PRE1 = (318 << 16) | // 160 words int32_t
+  screen_fade.ccb_PRE1 = ((sf_scr_w - 2) << 16) | // (width-2) words int32_t
                          (1 << 11) |   // left / right memory format
-                         319;          // 320 Pixel per row
+                         (sf_scr_w - 1); // pixels per row - 1
 
   screen_fade.ccb_PIXC = (5 << 10) | // PMV is 3
                          (3 << 8) |  // PDV is 8

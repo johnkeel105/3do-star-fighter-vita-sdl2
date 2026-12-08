@@ -93,13 +93,13 @@ draw_land()
   if (test_mode == 1) {
     armzsort_add(size, players_ship, players_ship->can_see ? 0 : PLOT_AS_SPRITE);
     setup_rotations();
-    cel_quad.x_pos0 = -SUBPIX(160);
+    cel_quad.x_pos0 = -SUBPIX(SF_SCR_CX);
     cel_quad.y_pos0 = -SUBPIX(120);
-    cel_quad.x_pos1 = SUBPIX(160);
+    cel_quad.x_pos1 = SUBPIX(SF_SCR_CX);
     cel_quad.y_pos1 = -SUBPIX(120);
-    cel_quad.x_pos2 = SUBPIX(160);
+    cel_quad.x_pos2 = SUBPIX(SF_SCR_CX);
     cel_quad.y_pos2 = SUBPIX(120);
-    cel_quad.x_pos3 = -SUBPIX(160);
+    cel_quad.x_pos3 = -SUBPIX(SF_SCR_CX);
     cel_quad.y_pos3 = SUBPIX(120);
     cel_quad.shade = 0;
     arm_addmonocel(&cel_quad, 0, 55, 0);
@@ -518,6 +518,8 @@ draw_land()
     // Screen dimentions = 320 * 220
     // coords 0,0 = centre of screen
     // furthest point from center = sqr ( (320/2)^2 + (220/2)^2 ) = 200
+    // (SF_SKY_RADIUS: 245 when wide, since the furthest corner is then
+    // sqr(213^2 + 120^2) — so the sky disc covers the wider screen.)
 
     // Plot the sky
     node_data.x_pos = 0;
@@ -552,43 +554,43 @@ draw_land()
 
     size = find_2d_distance(size_x, size_y);
 
-    arm_rendersky((camera_z_position >> 17), (200 + size));
+    arm_rendersky((camera_z_position >> 17), (SF_SKY_RADIUS + size));
 
-    if (size > 200) {
+    if (size > SF_SKY_RADIUS) {
       node_data.x_pos = 0;
-      node_data.y_pos = 200;
+      node_data.y_pos = SF_SKY_RADIUS;
       rotate_2d_node(&node_data);
       size_x = node_data.x_pos;
       size_y = node_data.y_pos;
       sky_frac_x = sky_frac_y = 0;
     }
 
-    size += 200;
+    size += SF_SKY_RADIUS;
     if (size > 400) {
       size = 400;
     }
 
     size = -size;
 
-    node_data.x_pos = 200;
+    node_data.x_pos = SF_SKY_RADIUS;
     node_data.y_pos = 0;
     rotate_2d_node(&node_data);
     cel_quad.x_pos2 = size_x + node_data.x_pos;
     cel_quad.y_pos2 = size_y + node_data.y_pos;
 
-    node_data.x_pos = -200;
+    node_data.x_pos = -SF_SKY_RADIUS;
     node_data.y_pos = 0;
     rotate_2d_node(&node_data);
     cel_quad.x_pos3 = size_x + node_data.x_pos;
     cel_quad.y_pos3 = size_y + node_data.y_pos;
 
-    node_data.x_pos = -200;
+    node_data.x_pos = -SF_SKY_RADIUS;
     node_data.y_pos = 30;
     rotate_2d_node(&node_data);
     cel_quad.x_pos0 = size_x + node_data.x_pos;
     cel_quad.y_pos0 = size_y + node_data.y_pos;
 
-    node_data.x_pos = 200;
+    node_data.x_pos = SF_SKY_RADIUS;
     node_data.y_pos = 30;
     rotate_2d_node(&node_data);
     cel_quad.x_pos1 = size_x + node_data.x_pos;
@@ -606,25 +608,25 @@ draw_land()
   if (planet_info.space_mission != 1) {
     if (camera_y_rotation > ((256 * 3) + 128) ||
         camera_y_rotation < ((256 * 3) - 128)) {
-      node_data.x_pos = -200;
+      node_data.x_pos = -SF_SKY_RADIUS;
       node_data.y_pos = size;
       rotate_2d_node(&node_data);
       cel_quad.x_pos0 = size_x + node_data.x_pos;
       cel_quad.y_pos0 = size_y + node_data.y_pos;
 
-      node_data.x_pos = 200;
+      node_data.x_pos = SF_SKY_RADIUS;
       node_data.y_pos = size;
       rotate_2d_node(&node_data);
       cel_quad.x_pos1 = size_x + node_data.x_pos;
       cel_quad.y_pos1 = size_y + node_data.y_pos;
 
-      node_data.x_pos = 200;
+      node_data.x_pos = SF_SKY_RADIUS;
       node_data.y_pos = 0;
       rotate_2d_node(&node_data);
       cel_quad.x_pos2 = size_x + node_data.x_pos;
       cel_quad.y_pos2 = size_y + node_data.y_pos;
 
-      node_data.x_pos = -200;
+      node_data.x_pos = -SF_SKY_RADIUS;
       node_data.y_pos = 0;
       rotate_2d_node(&node_data);
       cel_quad.x_pos3 = size_x + node_data.x_pos;
@@ -636,14 +638,14 @@ draw_land()
       }
 
       if (height_scaler > 0) {
-        for (loop = -200; loop < 200; loop += 25) {
-          node_data.x_pos = loop; // -200 ;
+        for (loop = -SF_SKY_RADIUS; loop < SF_SKY_RADIUS; loop += 25) {
+          node_data.x_pos = loop; // -SF_SKY_RADIUS ;
           node_data.y_pos = size;
           rotate_2d_node(&node_data);
           cel_quad.x_pos0 = size_x + node_data.x_pos;
           cel_quad.y_pos0 = size_y + node_data.y_pos;
 
-          node_data.x_pos = loop + 25; // 200 ;
+          node_data.x_pos = loop + 25; // +SF_SKY_RADIUS ;
           node_data.y_pos = size;
           rotate_2d_node(&node_data);
           cel_quad.x_pos1 = size_x + node_data.x_pos;
@@ -652,7 +654,7 @@ draw_land()
           temp_long = loop + 25;
           temp_long = ((temp_long * temp_long) >> 10);
 
-          node_data.x_pos = loop + 25; // 200 ;
+          node_data.x_pos = loop + 25; // +SF_SKY_RADIUS ;
           node_data.y_pos = (temp_long * height_scaler) >> 10;
           rotate_2d_node(&node_data);
           cel_quad.x_pos2 = size_x + node_data.x_pos;
@@ -661,7 +663,7 @@ draw_land()
           temp_long = loop;
           temp_long = ((temp_long * temp_long) >> 10);
 
-          node_data.x_pos = loop; // -200 ;
+          node_data.x_pos = loop; // -SF_SKY_RADIUS ;
           node_data.y_pos = (temp_long * height_scaler) >> 10;
           rotate_2d_node(&node_data);
           cel_quad.x_pos3 = size_x + node_data.x_pos;

@@ -3604,15 +3604,16 @@ menu_usermessage(int32_t message_type)
 
   int32_t keypad;
 
-  // Shade out backdrop screen
+  // Shade out backdrop screen (the whole screen, including the wide side
+  // strips in wide mode)
 
-  cel_quad.x_pos0 = -160;
+  cel_quad.x_pos0 = -SF_SCR_CX;
   cel_quad.y_pos0 = -120;
-  cel_quad.x_pos1 = +160;
+  cel_quad.x_pos1 = +SF_SCR_CX;
   cel_quad.y_pos1 = -120;
-  cel_quad.x_pos2 = +160;
+  cel_quad.x_pos2 = +SF_SCR_CX;
   cel_quad.y_pos2 = +120;
-  cel_quad.x_pos3 = -160;
+  cel_quad.x_pos3 = -SF_SCR_CX;
   cel_quad.y_pos3 = +120;
   cel_quad.shade = 1;
   arm_addmonocel(&cel_quad, 0, GREY_PAL, 1);

@@ -172,7 +172,7 @@ plot_this_planet(int32_t *planet)
   sc = perspective(y);
   sx = project(x, sc);
   sy = project(z, sc);
-  if (sx > SUBPIX(160 + PLANET_SIZE / 2) || sx < -SUBPIX(160 + PLANET_SIZE / 2)) {
+  if (sx > SUBPIX(SF_SCR_CX + PLANET_SIZE / 2) || sx < -SUBPIX(SF_SCR_CX + PLANET_SIZE / 2)) {
     return;
   }
   if (sy > SUBPIX(120 + PLANET_SIZE / 2) || sy < -SUBPIX(120 + PLANET_SIZE / 2)) {
@@ -539,7 +539,7 @@ add_poly(const int32_t *v /* x0,y0,..x3,y3 */, uint32_t rec4)
   int32_t sprite = (int32_t) (rec4 >> 24), r17 = (int32_t) ((rec4 >> 16) & 255),
           r18 = (int32_t) ((rec4 >> 8) & 255);
   int32_t shade;
-  const int32_t xl = SUBPIX(160), yl = SUBPIX(120);
+  const int32_t xl = SUBPIX(SF_SCR_CX), yl = SUBPIX(120);
   if (v[1] > yl && v[3] > yl && v[5] > yl && v[7] > yl) {
     return;
   }
@@ -1163,7 +1163,7 @@ draw_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour,
           int32_t shader)
 {
   int32_t dx, dy, ox = 0, oy = 0;
-  const int32_t xl = SUBPIX(160), yl = SUBPIX(120);
+  const int32_t xl = SUBPIX(SF_SCR_CX), yl = SUBPIX(120);
   if (y0 > yl && y1 > yl) {
     return;
   }

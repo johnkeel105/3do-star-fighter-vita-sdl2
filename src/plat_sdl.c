@@ -4,15 +4,20 @@
  * buttons are ORed with the real input.  With SDL_VIDEODRIVER=dummy and
  * SDL_AUDIODRIVER=dummy the game runs without a display or sound card. Timing
  * is real, so unlike the headless build runs are not frame-exact.
- * The keyboard layout and the display SCALE are read from config.txt in the
- * current directory (see sf_keyconfig.h); if it is missing, one with the
- * defaults is written.  If it has invalid keys, a key used for two controls
- * or a bad setting, the game lists the problems and exits.  SF_SCALE, if
- * set, overrides SCALE. */
+ * The keyboard layout and the display SCALE and WIDE settings are read from
+ * config.txt in the current directory (see sf_keyconfig.h); if it is missing,
+ * one with the defaults is written.  If it has invalid keys, a key used for
+ * two controls or a bad setting, the game lists the problems and exits.
+ * SF_SCALE and SF_WIDE, if set, override SCALE and WIDE. */
 #include "sf_platform.h"
 #include "sf_testhooks.h"
 #include "sf_keyconfig.h"
 #include "sf_videosys.h"
+#ifdef __vita__
+#include "sf_vita.h"
+#include <psp2/power.h>
+#include <string.h>
+#endif
 /* We keep our own main() (Star3000.c); on Windows tell SDL not to rename it to
  * SDL_main. */
 #define SDL_MAIN_HANDLED
@@ -31,6 +36,28 @@ static void load_keys(void);
 int
 plat_init(void)
 {
+#ifdef __vita__
+  /* Vita: clocks first (guide docs/performance.md: 444/222/222/166), then
+   * the boot log. The game has no argv/cwd on Vita; all player files live
+   * under ux0:data/starfighter/. */
+  vita_ensure_data_dir();
+  vita_log("Star Fighter Vita test1 start");
+  scePowerSetArmClockFrequency(444);
+  scePowerSetBusClockFrequency(222);
+  scePowerSetGpuClockFrequency(222);
+  scePowerSetGpuXbarClockFrequency(166);
+  vita_log("clocks: 444/222/222/166");
+  /* SDL's named VITA gxm renderer (guide docs/graphics-scegxm.md): set the
+   * driver hint before any window exists; never pass SDL_WINDOW_OPENGL. */
+  SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER, "VITA gxm",
+                          SDL_HINT_OVERRIDE);
+  SDL_SetHint(SDL_HINT_RENDER_VSYNC, "1");
+  /* Vita defaults (Tyler's call): true widescreen + SCALE=2 (852x480,
+   * SDL upscales to 960x544). load_keys() below writes these into a fresh
+   * config.txt, or overrides them from an existing one. */
+  video_set_scale(2);
+  video_set_wide(1);
+#endif
   SDL_SetMainReady();
   th_init();
   th_set_exit_hook(plat_audio_close);
@@ -48,24 +75,34 @@ plat_init(void)
   if (th_scale()) {
     video_set_scale(th_scale());
   }
+  if (th_wide()) {
+    video_set_wide(1);
+  }
+#ifdef __vita__
+  /* Vita: exactly the 960x544 panel, fullscreen. No OPENGL, no RESIZABLE. */
+  win = SDL_CreateWindow("Star Fighter", SDL_WINDOWPOS_CENTERED,
+                         SDL_WINDOWPOS_CENTERED, 960, 544,
+                         SDL_WINDOW_FULLSCREEN);
+#else
   {
-    /* 960x720 as before, or the frame-buffer size if larger, but no larger
-       than the desktop's usable area (keeping 4:3) */
-    int w = sf_fb_w > 960 ? sf_fb_w : 960, h = sf_fb_h > 720 ? sf_fb_h : 720;
+    /* 960 wide (or the frame-buffer size if larger), height from the
+       frame-buffer aspect, but no larger than the desktop's usable area */
+    int w = sf_fb_w > 960 ? sf_fb_w : 960, h = w * sf_fb_h / sf_fb_w;
     SDL_Rect r;
     if (SDL_GetDisplayUsableBounds(0, &r) == 0 && r.w > 0 && r.h > 0 &&
         (w > r.w || h > r.h)) {
-      if (r.w * 3 < r.h * 4) {
+      if (r.w * sf_fb_h < r.h * sf_fb_w) {
         w = r.w;
-        h = r.w * 3 / 4;
+        h = r.w * sf_fb_h / sf_fb_w;
       } else {
         h = r.h;
-        w = r.h * 4 / 3;
+        w = r.h * sf_fb_w / sf_fb_h;
       }
     }
     win = SDL_CreateWindow("Star Fighter", SDL_WINDOWPOS_CENTERED,
                            SDL_WINDOWPOS_CENTERED, w, h, SDL_WINDOW_RESIZABLE);
   }
+#endif
   if (!win) {
     return 0;
   }
@@ -82,6 +119,23 @@ plat_init(void)
   if (!ren) {
     return 0;
   }
+#ifdef __vita__
+  {
+    /* Fail visibly if the GXM driver is missing: a software renderer here
+     * would mean the present path is wrong, not that the game is slow. */
+    SDL_RendererInfo info;
+    SDL_zero(info);
+    if (SDL_GetRendererInfo(ren, &info) != 0 ||
+        strcmp(info.name, "VITA gxm") != 0) {
+      vita_log("FATAL: renderer is '%s', need 'VITA gxm'",
+               (info.name) ? info.name : "?");
+      fprintf(stderr, "renderer is '%s', need 'VITA gxm'\n",
+              (info.name) ? info.name : "?");
+      return 0;
+    }
+    vita_log("renderer: %s", info.name);
+  }
+#endif
   SDL_RenderSetLogicalSize(ren, sf_fb_w, sf_fb_h);
   SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
   tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888,
@@ -112,6 +166,11 @@ void
 plat_present(const uint16_t *fb, int br)
 {
   int i;
+#ifdef __vita__
+  uint32_t present_start = SDL_GetTicks();
+  static int first_frame = 1;
+  static uint32_t perf_frames = 0, perf_start = 0, perf_present_ms = 0;
+#endif
   th_frame(fb, br, SDL_GetTicks());
   for (i = 0; i < sf_fb_w * sf_fb_h; i++) {
     uint32_t v = fb[i], r = ((v >> 10) & 31) << 3, g = ((v >> 5) & 31) << 3,
@@ -128,6 +187,30 @@ plat_present(const uint16_t *fb, int br)
   SDL_RenderClear(ren);
   SDL_RenderCopy(ren, tex, NULL, NULL);
   SDL_RenderPresent(ren);
+#ifdef __vita__
+  /* perf.log: one line per 120 presents (fps + avg present ms over the
+   * window). The game paces flight at 20 fps, so 120 presents is ~6 s. */
+  if (first_frame) {
+    first_frame = 0;
+    vita_log("first frame presented (%dx%d)", sf_fb_w, sf_fb_h);
+    perf_start = SDL_GetTicks();
+  }
+  perf_present_ms += SDL_GetTicks() - present_start;
+  if (++perf_frames >= 120) {
+    uint32_t elapsed = SDL_GetTicks() - perf_start;
+    FILE *pf = fopen(VITA_PERF_LOG, "a");
+    if (pf) {
+      fprintf(pf, "presents=%u elapsed_ms=%u fps=%.1f present_ms=%.2f\n",
+              perf_frames, elapsed,
+              elapsed ? 1000.0 * perf_frames / elapsed : 0.0,
+              perf_frames ? (double) perf_present_ms / perf_frames : 0.0);
+      fclose(pf);
+    }
+    perf_frames = 0;
+    perf_present_ms = 0;
+    perf_start = SDL_GetTicks();
+  }
+#endif
 }
 
 uint32_t
@@ -147,7 +230,13 @@ plat_sleep_ms(uint32_t ms)
 }
 
 /* ---- keyboard layout: built-in defaults, replaced from config.txt ---- */
+#ifdef __vita__
+/* Vita has no cwd to write into (app0: is read-only): config lives with
+ * the saves under ux0:data/starfighter/. */
+#define KEYS_FILE VITA_CONFIG_FILE /* ux0:data/starfighter/config.txt */
+#else
 #define KEYS_FILE "config.txt" /* in the directory the game is started from */
+#endif
 
 static const sf_keybind default_keys[] = {
     {SDLK_UP, ControlUp},          {SDLK_DOWN, ControlDown},
@@ -242,7 +331,7 @@ load_keys(void)
     f = fopen(KEYS_FILE, "w");
     if (f) {
       sf_keyconfig_write(f, keys, nkeys, key_name);
-      sf_config_write_settings(f, sf_scale);
+      sf_config_write_settings(f, sf_scale, sf_wide);
       fclose(f);
       fprintf(stderr, "keys: wrote the default layout to %s\n", KEYS_FILE);
     } else {
@@ -258,13 +347,17 @@ load_keys(void)
   if (!text || size < 0 || fread(text, 1, (size_t) size, f) != (size_t) size) {
     key_problem(KEYS_FILE ": cannot be read");
   } else {
-    int scale;
+    int scale, wide;
     text[size] = 0;
     nkeys = sf_keyconfig_parse(text, keys, nkeys, key_lookup, key_warning);
     sf_keyconfig_check(keys, nkeys, key_clash);
     scale = sf_config_scale(text, key_warning);
     if (scale) {
       video_set_scale(scale);
+    }
+    wide = sf_config_wide(text, key_warning);
+    if (wide) {
+      video_set_wide(1);
     }
     sf_config_settings(text, key_warning); /* draw distances */
   }
@@ -282,6 +375,10 @@ load_keys(void)
       strcat(key_problems, "\nFix the file, or delete it to use the "
                            "defaults.");
     }
+#ifdef __vita__
+    /* stderr goes nowhere on Vita: put the problems in the boot log. */
+    vita_log("config.txt problems:\n%s", key_problems);
+#endif
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, key_problems, NULL);
     SDL_Quit();
     exit(1);
@@ -475,7 +572,17 @@ plat_audio_open(plat_audio_cb cb)
     extern void sf_sdl_audio_trampoline(void *ud, Uint8 *stream, int len);
     want.callback = sf_sdl_audio_trampoline;
   }
-  adev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+  adev = SDL_OpenAudioDevice(NULL, 0, &want, &have,
+#ifdef __vita__
+                              /* Vita: let SDL convert from the game's
+                               * 44100 Hz to whatever rate the device runs
+                               * at (guide docs/input-audio-files.md: open
+                               * at a supported rate, convert at the backend
+                               * boundary). */
+                              SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
+#else
+                              0);
+#endif
 #ifdef _WIN32
   if (!adev) { /* DirectSound unavailable: fall back to SDL's default driver
                   order */
@@ -487,8 +594,18 @@ plat_audio_open(plat_audio_cb cb)
   }
 #endif
   if (!adev) {
+#ifdef __vita__
+    vita_log("audio: open failed: %s", SDL_GetError());
+#endif
     return 0;
   }
+#ifdef __vita__
+  /* Log the open result and the chosen rate (guide: silence with a running
+   * game usually means the port never opened). SDL converts the game's
+   * 44100 Hz stream to have.freq when they differ. */
+  vita_log("audio: open ok, want 44100 Hz, have %d Hz, %d ch, %d samples",
+           have.freq, have.channels, have.samples);
+#endif
   SDL_PauseAudioDevice(adev, 0);
   return 1;
 }

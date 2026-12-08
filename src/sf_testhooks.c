@@ -14,7 +14,9 @@
 #ifndef _WIN32
 #include <signal.h>
 #include <unistd.h>
+#ifndef __vita__ /* Vita newlib has no execinfo.h/backtrace(3) */
 #include <execinfo.h>
+#endif
 #endif
 
 extern ship_stack *players_ship;
@@ -40,6 +42,7 @@ static FILE *hashf, *statef, *recf, *wavf;
 static uint32_t wav_frames;
 static int trace_pad;
 static int scale; /* SF_SCALE, 0 if unset */
+static int wide;  /* SF_WIDE, 0 if unset */
 static void (*exit_hook)(void);
 
 /* recorder state */
@@ -85,12 +88,16 @@ open_out(const char *var, const char *mode)
 static void
 on_alarm(int sig)
 {
-  void *bt[40];
-  int n = backtrace(bt, 40);
   (void) sig;
-  fprintf(stderr, "sf_testhooks: watchdog fired after frame %u, backtrace:\n",
-          frames);
-  backtrace_symbols_fd(bt, n, 2);
+  fprintf(stderr, "sf_testhooks: watchdog fired after frame %u\n", frames);
+#ifndef __vita__ /* Vita newlib has no execinfo.h/backtrace(3) */
+  {
+    void *bt[40];
+    int n = backtrace(bt, 40);
+    fprintf(stderr, "sf_testhooks: backtrace:\n");
+    backtrace_symbols_fd(bt, n, 2);
+  }
+#endif
   _exit(3);
 }
 #endif
@@ -245,6 +252,15 @@ th_init(void)
     }
     scale = (int) n;
   }
+  if ((s = getenv("SF_WIDE")) && *s) {
+    if (strcmp(s, "0") == 0) {
+      wide = 0;
+    } else if (strcmp(s, "1") == 0) {
+      wide = 1;
+    } else {
+      fatal("SF_WIDE: expected 0 or 1", s);
+    }
+  }
   hashf = open_out("SF_HASH", "w");
   statef = open_out("SF_STATE", "w");
   recf = open_out("SF_RECORD", "w");
@@ -263,10 +279,14 @@ th_init(void)
   }
   atexit(at_exit);
 #ifndef _WIN32
+  /* Vita newlib has no alarm(3)/SIGALRM: the watchdog is a test-only
+   * feature and is simply unavailable there. */
+#ifndef __vita__
   if ((s = getenv("SF_WATCHDOG")) && atoi(s) > 0) {
     signal(SIGALRM, on_alarm);
     alarm((unsigned) atoi(s));
   }
+#endif
 #endif
 }
 
@@ -274,6 +294,12 @@ int
 th_scale(void)
 {
   return scale;
+}
+
+int
+th_wide(void)
+{
+  return wide;
 }
 
 void

@@ -118,7 +118,7 @@ plot_laser(void *laserp)
   x[3] = s2x - k0;
   y[3] = s2y - k1;
   {
-    const int32_t xl = SUBPIX(160), yl = SUBPIX(120);
+    const int32_t xl = SUBPIX(SF_SCR_CX), yl = SUBPIX(120);
     if (y[0] > yl && y[1] > yl && y[2] > yl && y[3] > yl) {
       return;
     }

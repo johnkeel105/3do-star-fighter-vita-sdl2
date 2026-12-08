@@ -331,6 +331,67 @@ The game itself paces flight at 20 frames per second (15 in space), so even the 
 (91 fps) has about 4.5x headroom on this machine; a single-core machine of the SSE4.1 minimum's era
 may want 2x or 3x.
 
+### Widescreen (December 2026)
+
+`WIDE = 1` in `config.txt` (or `SF_WIDE=1`) renders at 426x240 times the scale instead of
+320x240: a true 16:9 widescreen view, off by default. 426 is 240 x 16/9 rounded down to an even
+number; at scale 2 the buffer is 852x480, which the window upscales to 960x544 (the PS Vita's
+resolution), so this is the widescreen mode a Vita build would use. An exact 960x544 internal
+buffer was not used: 960/320 = 3 but 544/240 is not an integer scale, so a non-uniform internal
+resolution would distort the 2D art.
+
+**How it works.** The logical screen width becomes the global `sf_scr_w` (`sf_videosys.c`,
+320 by default, 426 when wide) with `sf_wide` recording the choice; `SF_SCR_CX` is its centre
+(213) and `SF_SCR_X0` the left edge of the centred 320-wide 2D area (53). The 3D projection is
+untouched — same focal length, same vertical field of view — so widening the canvas widens the
+horizontal field of view and nothing else. The cel engine's centre offset moves from 160 to
+`SF_SCR_CX` (`SF_ARMCell.c` `set_quad`/`arm_addgamecel`, `SF_ARMSky.c`), and the 3D culling
+half-widths widen with it (`Plot_Graphic.c` planet/quad/line culls, `Plot_Land.c` `off_screen`,
+`Laser_Plot.c`). The 2D side needed nothing more than centring: every 2D cel is positioned
+relative to the engine centre, so the HUD, menus, map and text keep their original 320-wide
+layout and land centred; text goes through the one choke point `SetTextCelCoords`, which adds
+`SF_SCR_X0`. Full-screen effects span the full width (shade quads in `SF_Map.c`/`SF_Menu.c`,
+the fade/blur in `SF_Screenutils.c`, whose zoom geometry is parameterised by `SF_SCR_CX` and is
+identical to the original at 4:3). Backdrops are centred by `video_upscale`, which clears the
+side strips first. `MAXW` in `sf_cel.c` went from 1024 to 2048 so fade/blur cels fit at wide
+scale 3/4 (this also fixes 4:3 scale 4, where they were silently skipped).
+
+**Videos.** The video player decodes into a 320x240 stack `screenbuf` and used to present it
+directly at scale 1 — but `plat_present` hands the buffer to the test hooks, which read
+`sf_fb_w x sf_fb_h` from it, so in wide mode that over-read the stack buffer (caught by ASan,
+`to_rgb` in `sf_testhooks.c`). `video_play` now routes wide mode through `video_upscale` like
+any other scale, which centres the 4:3 picture with black side bars. Videos stay 4:3 by design.
+
+**Verification.** `make test` is unchanged (wide is off by default; the 2D golden checks still
+compare against scale-1 frames). The wide smoke run dumps 426x240 frames whose central 320
+columns are pixel-identical to the 4:3 frames at the same frame numbers (checked on menu,
+briefing, takeoff and in-mission frames), so the centre view is byte-for-byte the original
+game and the extra 53 columns on each side are pure added view.
+
+**Cost.** `make test-performance` with `SF_WIDE=1` at scales 1 and 2, same session as a
+4:3 control on this machine (median fps; absolute numbers depend on machine load — compare
+within a session, not against the November table):
+
+| Scenario | 4:3 1x | Wide 1x | 4:3 2x | Wide 2x |
+|---|---|---|---|---|
+| crash-and-game-over | 570 | 592 | 274 | 278 |
+| mission-chemical | 414 | 415 | 206 | 209 |
+| mission-earth2 | 311 | 316 | 172 | 172 |
+| mission-hard-ice | 282 | 283 | 166 | 165 |
+| mission-plastic | 319 | 321 | 155 | 154 |
+| mission-space | 1691 | 1688 | 936 | 964 |
+| new-game-takeoff | 326 | 322 | 153 | 150 |
+| roll-and-turn | 289 | 285 | 140 | 139 |
+| weapons-and-views | 364 | 356 | 173 | 170 |
+| **TOTAL** | **369** | **368** | **189** | **187** |
+
+Widescreen costs nothing: wide and 4:3 are within noise at both scales (368 vs 369 at 1x,
+187 vs 189 at 2x), despite the 33% more pixels — at these sizes the frame time is dominated
+by per-texel/per-frame work, not pixel fill. Wide 1x → 2x costs 1.97x the time, the same
+scaling as 4:3. Slowest mission at wide 2x (852x480, the near-Vita resolution) is
+roll-and-turn at 139 fps; the game paces flight at 20 fps (15 in space), so about 7x
+headroom on this machine. The hardware verdict still belongs to the Vita build.
+
 ## 13. Rotated view: the sky as spans (November 2026)
 
 Flying with the view rolled was much slower than level flight, at every scale (renderer time per

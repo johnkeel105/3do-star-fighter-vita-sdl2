@@ -37,6 +37,9 @@ plat_init(void)
   if (th_scale()) {
     video_set_scale(th_scale());
   }
+  if (th_wide()) {
+    video_set_wide(1);
+  }
   return 1;
 }
 

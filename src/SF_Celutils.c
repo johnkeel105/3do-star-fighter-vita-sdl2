@@ -337,7 +337,8 @@ cel_getalphastart(alpha_char *alpha_character)
 
     case ALPHA_CIRCLE: // Arrange in a circle ?
       ang = ((cel_alphaaddmodecount << 4) & 1023);
-      alpha_character->x_dist = ((((160 * (*(sine_table + ang))) >> 12) + 160) -
+      alpha_character->x_dist = ((((SF_SCR_CX * (*(sine_table + ang))) >> 12) +
+                                  SF_SCR_CX) -
                                  alpha_character->end_x_pos);
       alpha_character->y_dist = ((((120 * cosine_table[ang]) >> 12) + 120) -
                                  alpha_character->end_y_pos);
@@ -345,7 +346,7 @@ cel_getalphastart(alpha_char *alpha_character)
       break;
 
     case ALPHA_BEHIND: // Arrange from centre ?
-      alpha_character->x_dist = ((160) - alpha_character->end_x_pos);
+      alpha_character->x_dist = ((SF_SCR_CX) - alpha_character->end_x_pos);
       alpha_character->y_dist = ((120) - alpha_character->end_y_pos);
       alpha_character->size_dist = (-alpha_character->end_size);
       break;

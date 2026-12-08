@@ -90,7 +90,11 @@ set_quad(CCB *c, const cel_celdata *q, int hs, int vs, int dds)
 {
   int32_t x0 = q->x_pos0, y0 = q->y_pos0, x1 = q->x_pos1, y1 = q->y_pos1;
   int32_t x2 = q->x_pos2, y2 = q->y_pos2, x3 = q->x_pos3, y3 = q->y_pos3;
-  c->ccb_XPos = (160 << 16) + SHP(x0, 16);
+  /* Quad coordinates are relative to the screen centre: add it back here.
+     In wide mode the centre is SF_SCR_CX, so every cel (3D and 2D) moves
+     with it; 2D drawing that subtracts 160 from 0..320 coordinates then
+     lands centred in the wider screen automatically. */
+  c->ccb_XPos = (SF_SCR_CX << 16) + SHP(x0, 16);
   c->ccb_YPos = (120 << 16) + SHP(y0, 16);
   c->ccb_HDX = SHP(x1 - x0, hs);
   c->ccb_HDY = SHP(y1 - y0, hs);
@@ -187,7 +191,7 @@ arm_addgamecel(void *celquad, int32_t sprite, int32_t xscale, int32_t yscale)
     c->ccb_SourcePtr = (CelData *) (cel + 16); /* 64 byte palette first */
     c->ccb_PLUTPtr = (void *) cel;
   }
-  c->ccb_XPos = SHP(cq->x_pos0 + SUBPIX(160), 16);
+  c->ccb_XPos = SHP(cq->x_pos0 + SUBPIX(SF_SCR_CX), 16);
   c->ccb_YPos = SHP(cq->y_pos0 + SUBPIX(120), 16);
   c->ccb_HDX = SH(xscale, 10);
   c->ccb_HDY = 0;

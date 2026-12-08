@@ -27,6 +27,9 @@
  *   SF_TRACE_PAD=1      log scripted button presses to stderr
  *   SF_SCALE=n          render at n times 320x240 (1 to 4); overrides the
  *                       SCALE setting of config.txt in the SDL build
+ *   SF_WIDE=0|1         wide (16:9) mode: the logical screen is 426x240
+ *                       instead of 320x240; overrides the WIDE setting of
+ *                       config.txt in the SDL build
  */
 #ifndef SF_TESTHOOKS_H
 #define SF_TESTHOOKS_H
@@ -49,6 +52,8 @@ void th_audio(const int16_t *pcm, int frames);
 int th_audio_wanted(void);
 /* SF_SCALE (1..4), or 0 if it is not set. */
 int th_scale(void);
+/* SF_WIDE (0 or 1), or 0 if it is not set. */
+int th_wide(void);
 /* Number of presented frames so far. */
 uint32_t th_frames(void);
 int th_last_brightness(void); /* brightness of the last present, 0..256 */

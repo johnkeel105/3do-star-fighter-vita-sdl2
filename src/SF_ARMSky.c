@@ -73,8 +73,9 @@ arm_plotsky(void *celquad)
   c->ccb_Flags = 0x3f6e4120u;
   c->ccb_SourcePtr = (CelData *) armsky_renderdata;
   /* coordinates carry cel_subpix fractional bits in the 3D view (sf_compat.h):
-     shift by that much less, so the fields get the same fixed-point values */
-  c->ccb_XPos = (160 << 16) + (int32_t) LSL((uint32_t) x0, 16 - cel_subpix);
+     shift by that much less, so the fields get the same fixed-point values.
+     The centre is SF_SCR_CX, as in SF_ARMCell.c set_quad. */
+  c->ccb_XPos = (SF_SCR_CX << 16) + (int32_t) LSL((uint32_t) x0, 16 - cel_subpix);
   c->ccb_YPos = (120 << 16) + (int32_t) LSL((uint32_t) y0, 16 - cel_subpix);
   c->ccb_HDX = (int32_t) LSL((uint32_t) (x1 - x0), 20 - cel_subpix);
   c->ccb_HDY = (int32_t) LSL((uint32_t) (y1 - y0), 20 - cel_subpix);

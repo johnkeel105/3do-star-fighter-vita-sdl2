@@ -418,8 +418,12 @@ DeleteTextCel(TextCel *t)
 void
 SetTextCelCoords(TextCel *t, int32_t x, int32_t y)
 {
+  /* x, y are absolute logical pixels (0..320, 0..240).  In wide mode the
+     320-wide 2D layout is centred, so shift x by the left edge of that area;
+     y is unchanged.  (Callers never pass the already-shifted form, which
+     takes the else branch.) */
   if (x < 1024 && x > -1024 && y < 1024 && y > -1024) {
-    t->tc_CCB->ccb_XPos = x << 16;
+    t->tc_CCB->ccb_XPos = (x + SF_SCR_X0) << 16;
     t->tc_CCB->ccb_YPos = y << 16;
   } else {
     t->tc_CCB->ccb_XPos = x;

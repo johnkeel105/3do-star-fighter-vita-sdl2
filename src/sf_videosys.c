@@ -7,6 +7,7 @@ void music_poll(void);
 #define FRAME_MS 17 /* ~60 Hz VBL */
 
 int sf_scale = 1, sf_fb_w = SF_SCREEN_W, sf_fb_h = SF_SCREEN_H;
+int sf_wide = 0, sf_scr_w = SF_SCREEN_W;
 
 static uint16_t *g_fb[2];
 static int g_back; /* buffer being drawn into */
@@ -20,6 +21,13 @@ static int g_display_br = 256;
 
 static uint32_t vbl_deadline;
 
+static void
+video_recompute(void)
+{
+  sf_fb_w = sf_scr_w * sf_scale;
+  sf_fb_h = SF_SCREEN_H * sf_scale;
+}
+
 int
 video_set_scale(int n)
 {
@@ -27,8 +35,23 @@ video_set_scale(int n)
     return 0;
   }
   sf_scale = n;
-  sf_fb_w = SF_SCREEN_W * n;
-  sf_fb_h = SF_SCREEN_H * n;
+  video_recompute();
+  return 1;
+}
+
+/* Choose wide (16:9) mode: the logical screen becomes 426x240 instead of
+   320x240.  Only before video_open allocates the frame buffers (the
+   platform's plat_init calls it, from config.txt or SF_WIDE); returns 0 for
+   a late request.  Off by default; 4:3 is unchanged. */
+int
+video_set_wide(int wide)
+{
+  if (g_fb[0]) {
+    return 0;
+  }
+  sf_wide = wide ? 1 : 0;
+  sf_scr_w = sf_wide ? SF_SCREEN_WIDE_W : SF_SCREEN_W;
+  video_recompute();
   return 1;
 }
 
@@ -90,20 +113,33 @@ void
 video_upscale(uint16_t *dst, const uint16_t *src)
 {
   int x, y, k;
-  if (sf_scale == 1) {
+  if (sf_scale == 1 && !sf_wide) {
     memcpy(dst, src, SF_SCREEN_W * SF_SCREEN_H * 2);
     return;
   }
+  if (sf_wide) {
+    /* The 320-wide picture is centred; the side strips stay black.  The
+       buffer is only ever filled by this function or video_fill, so clear
+       it here before drawing the picture into the middle. */
+    memset(dst, 0, (size_t) sf_fb_w * sf_fb_h * 2);
+  }
   for (y = 0; y < SF_SCREEN_H; y++) {
-    uint16_t *d = dst + (size_t) y * sf_scale * sf_fb_w;
+    uint16_t *row = dst + (size_t) y * sf_scale * sf_fb_w;
+    uint16_t *d = row + (size_t) SF_SCR_X0 * sf_scale;
     const uint16_t *s = src + (size_t) y * SF_SCREEN_W;
     for (x = 0; x < SF_SCREEN_W; x++) {
       for (k = 0; k < sf_scale; k++) {
         d[x * sf_scale + k] = s[x];
       }
     }
+    /* Replicate the whole row (picture plus side strips), starting from
+     * the row start, not from d: in wide mode d is offset by
+     * SF_SCR_X0 * sf_scale, and copying a full row from d ran past the
+     * end of the buffer (heap overflow, found by ASan at scale 2 + wide
+     * during the StarLogo video; it corrupted the heap and broke the
+     * following videos). */
     for (k = 1; k < sf_scale; k++) {
-      memcpy(d + (size_t) k * sf_fb_w, d, (size_t) sf_fb_w * 2);
+      memcpy(row + (size_t) k * sf_fb_w, row, (size_t) sf_fb_w * 2);
     }
   }
 }
